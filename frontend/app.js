@@ -169,6 +169,7 @@ if (saveSettingsBtn) {
 
     if (settingsErrorEl) settingsErrorEl.classList.add("hidden");
     persistAllSettings();
+    syncSettingsBackup();
     els.settingsDrawer.classList.add("hidden");
     els.settingsBtn.setAttribute("aria-expanded", "false");
   });
@@ -2134,8 +2135,147 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 
+async function syncSettingsBackup() {
+  try {
+    const snap = captureSettingsSnapshot();
+    await fetch("/api/user-settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(snap),
+    });
+  } catch (_) {}
+}
+
+async function restoreSettingsFromBackupIfNeeded() {
+  if (localStorage.getItem("cs_groq_key") || localStorage.getItem("cs_ai_engine")) return;
+  try {
+    const res = await fetch("/api/user-settings");
+    if (!res.ok) return;
+    const data = await res.json();
+    const s = data?.settings;
+    if (s && typeof s === "object" && Object.keys(s).length) {
+      applySettingsSnapshot(s);
+      persistAllSettings();
+    }
+  } catch (_) {}
+}
+
 restoreSavedSettings();
+restoreSettingsFromBackupIfNeeded();
 loadSounds();
 loadProjectHistory();
 updateHistoryButtons();
+
+// Check for Updates (Rocket Button in Sidebar Footer)
+const updateModal = document.getElementById("updateModal");
+const updateStatusMsg = document.getElementById("updateStatusMsg");
+const updateCurVer = document.getElementById("updateCurVer");
+const updateLatestVer = document.getElementById("updateLatestVer");
+const updateNotesBox = document.getElementById("updateNotesBox");
+const updateErrorBox = document.getElementById("updateErrorBox");
+const applyUpdateBtn = document.getElementById("applyUpdateBtn");
+const updateDot = document.getElementById("updateDot");
+
+async function checkForUpdates(silent = false) {
+  if (!silent) {
+    if (updateStatusMsg) updateStatusMsg.textContent = "Checking GitHub for a newer release...";
+    if (updateCurVer) updateCurVer.textContent = "—";
+    if (updateLatestVer) updateLatestVer.textContent = "—";
+    updateNotesBox?.classList.add("hidden");
+    updateErrorBox?.classList.add("hidden");
+    applyUpdateBtn?.classList.add("hidden");
+  }
+  try {
+    const res = await fetch("/api/check-update");
+    const data = await res.json();
+    if (updateDot) updateDot.classList.toggle("hidden", !data.update_available);
+    if (silent) return data;
+
+    if (updateCurVer) updateCurVer.textContent = `v${data.current_version}`;
+    if (updateLatestVer) updateLatestVer.textContent = `v${data.latest_version}`;
+    if (data.error && updateErrorBox) {
+      updateErrorBox.textContent = data.error;
+      updateErrorBox.classList.remove("hidden");
+    }
+    if (data.notes && updateNotesBox) {
+      updateNotesBox.textContent = data.notes;
+      updateNotesBox.classList.remove("hidden");
+    }
+    if (data.update_available) {
+      if (updateStatusMsg) updateStatusMsg.textContent = "A new version of Censor Studio is ready to install.";
+      applyUpdateBtn?.classList.remove("hidden");
+    } else if (!data.error) {
+      if (updateStatusMsg) updateStatusMsg.textContent = "You are already on the latest version.";
+    }
+    return data;
+  } catch (err) {
+    if (!silent && updateErrorBox) {
+      updateErrorBox.textContent = err.message || "Update check failed.";
+      updateErrorBox.classList.remove("hidden");
+    }
+    return null;
+  }
+}
+
+document.getElementById("railUpdateBtn")?.addEventListener("click", () => {
+  updateModal?.classList.remove("hidden");
+  checkForUpdates(false);
+});
+
+document.getElementById("updateCloseBtn")?.addEventListener("click", () => {
+  updateModal?.classList.add("hidden");
+});
+
+updateModal?.addEventListener("click", (e) => {
+  if (e.target === updateModal) updateModal.classList.add("hidden");
+});
+
+applyUpdateBtn?.addEventListener("click", () => {
+  const runUpdate = async () => {
+    applyUpdateBtn.disabled = true;
+    applyUpdateBtn.textContent = "Downloading & Applying...";
+    if (updateStatusMsg) updateStatusMsg.textContent = "Backing up settings and downloading update from GitHub...";
+    updateErrorBox?.classList.add("hidden");
+    await syncSettingsBackup();
+    try {
+      const res = await fetch("/api/apply-update", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Update failed.");
+      if (data.status === "restarting") {
+        if (updateStatusMsg) updateStatusMsg.textContent = "Restarting Censor Studio with the new version...";
+        const pollRestart = setInterval(async () => {
+          try {
+            const ping = await fetch("/api/sounds");
+            if (ping.ok) {
+              clearInterval(pollRestart);
+              location.reload();
+            }
+          } catch (_) {}
+        }, 1200);
+      } else {
+        if (updateStatusMsg) updateStatusMsg.textContent = "Update installed! Reloading...";
+        setTimeout(() => location.reload(), 800);
+      }
+    } catch (err) {
+      applyUpdateBtn.disabled = false;
+      applyUpdateBtn.textContent = "Update & Restart";
+      if (updateErrorBox) {
+        updateErrorBox.textContent = err.message;
+        updateErrorBox.classList.remove("hidden");
+      }
+    }
+  };
+
+  if (state.isDirty) {
+    updateModal?.classList.add("hidden");
+    confirmLeaveIfDirty("updating Censor Studio", () => {
+      updateModal?.classList.remove("hidden");
+      runUpdate();
+    });
+  } else {
+    runUpdate();
+  }
+});
+
+checkForUpdates(true);
 

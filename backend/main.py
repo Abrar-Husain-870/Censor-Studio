@@ -8,12 +8,16 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 import uuid
+import zipfile
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
+
+import httpx
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
@@ -23,6 +27,8 @@ from pydantic import BaseModel
 from .ai_engine import align_word_in_clip, diagnose_skipped_words_groq, transcribe_full_audio
 from .exporter import (
     SOUNDS_DIR,
+    USER_DATA_DIR,
+    USER_SOUNDS_DIR,
     ensure_builtin_sounds,
     export_censored_audio,
     export_censored_video,
@@ -30,6 +36,7 @@ from .exporter import (
     get_ffmpeg,
     list_sounds,
     probe_media,
+    resolve_sound_file,
 )
 from .scanner import SubtitleCue, build_clean_srt, ms_to_srt_timestamp, parse_subtitle_file, scan_cues
 from .youtube_dl import _safe_folder_name, download_youtube_video, probe_youtube_url
@@ -37,7 +44,11 @@ from .youtube_dl import _safe_folder_name, download_youtube_video, probe_youtube
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 CACHE_DIR = BASE_DIR / ".cache"
-PROJECTS_DIR = CACHE_DIR / "projects"
+LEGACY_PROJECTS_DIR = CACHE_DIR / "projects"
+PROJECTS_DIR = USER_DATA_DIR / "projects"
+SETTINGS_BACKUP_PATH = USER_DATA_DIR / "settings.json"
+VERSION_FILE = BASE_DIR / "version.json"
+REMOTE_VERSION_URL = "https://raw.githubusercontent.com/Abrar-Husain-870/Censor-Studio/main/version.json"
 
 app = FastAPI(title="Censor Studio", version="1.0.0")
 
@@ -86,10 +97,28 @@ class ExportRequest(BaseModel):
     matches: list[ExportMatchOverride] = []
 
 
+def migrate_legacy_user_data() -> None:
+    """One-time copy of projects/custom sounds from app folder into ~/.censor-studio/."""
+    PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+    USER_SOUNDS_DIR.mkdir(parents=True, exist_ok=True)
+    if LEGACY_PROJECTS_DIR.exists():
+        for src in LEGACY_PROJECTS_DIR.glob("*.json"):
+            dst = PROJECTS_DIR / src.name
+            if not dst.exists():
+                shutil.copy2(src, dst)
+    builtin_names = {"beep.wav", "wind.wav", "nature.wav", "village.wav", "cafe.wav", "rain.wav"}
+    if SOUNDS_DIR.exists():
+        for src in SOUNDS_DIR.glob("*"):
+            if src.suffix.lower() in {".wav", ".mp3", ".ogg", ".m4a"} and src.name not in builtin_names:
+                dst = USER_SOUNDS_DIR / src.name
+                if not dst.exists():
+                    shutil.copy2(src, dst)
+
+
 @app.on_event("startup")
 def _startup() -> None:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+    migrate_legacy_user_data()
     try:
         ensure_builtin_sounds()
     except Exception:
@@ -111,19 +140,19 @@ def api_list_sounds() -> dict[str, Any]:
 
 @app.post("/api/sounds/upload")
 async def api_upload_sound(file: UploadFile = File(...)) -> dict[str, Any]:
-    SOUNDS_DIR.mkdir(parents=True, exist_ok=True)
+    USER_SOUNDS_DIR.mkdir(parents=True, exist_ok=True)
     ext = Path(file.filename or "").suffix.lower()
     if ext not in {".wav", ".mp3", ".ogg", ".m4a"}:
         raise HTTPException(400, "Only .wav, .mp3, .ogg, .m4a files are supported.")
     safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", Path(file.filename).name)
-    dest = SOUNDS_DIR / safe_name
+    dest = USER_SOUNDS_DIR / safe_name
     dest.write_bytes(await file.read())
     return {"sounds": list_sounds(), "uploaded": f"ambient:{safe_name}"}
 
 
 @app.get("/api/sounds/preview/{filename}")
 def api_preview_sound(filename: str) -> FileResponse:
-    target = SOUNDS_DIR / Path(filename).name
+    target = resolve_sound_file(filename)
     if not target.exists():
         raise HTTPException(404, "Sound not found")
     return FileResponse(target)
@@ -886,6 +915,150 @@ def api_open_location(req: OpenLocationRequest) -> dict[str, Any]:
     else:
         subprocess.Popen(["xdg-open", str(target.parent if target.is_file() else target)])
     return {"opened": str(target)}
+
+
+@app.get("/api/user-settings")
+def api_get_user_settings() -> dict[str, Any]:
+    if not SETTINGS_BACKUP_PATH.exists():
+        return {"settings": {}}
+    try:
+        return {"settings": json.loads(SETTINGS_BACKUP_PATH.read_text(encoding="utf-8"))}
+    except Exception:
+        return {"settings": {}}
+
+
+@app.post("/api/user-settings")
+def api_save_user_settings(payload: dict[str, Any]) -> dict[str, Any]:
+    USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    SETTINGS_BACKUP_PATH.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    return {"saved": True}
+
+
+def _parse_semver(ver: str) -> tuple[int, ...]:
+    nums = [int(x) for x in re.findall(r"\d+", ver or "0")]
+    return tuple(nums) if nums else (0,)
+
+
+def _read_local_version() -> dict[str, Any]:
+    if VERSION_FILE.exists():
+        try:
+            return json.loads(VERSION_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {
+        "version": "1.2.0",
+        "notes": "",
+        "zip_url": "https://github.com/Abrar-Husain-870/Censor-Studio/archive/refs/heads/main.zip",
+    }
+
+
+@app.get("/api/check-update")
+def api_check_update() -> dict[str, Any]:
+    local_info = _read_local_version()
+    cur_ver = str(local_info.get("version", "1.2.0"))
+    try:
+        resp = httpx.get(REMOTE_VERSION_URL, timeout=6.0, follow_redirects=True)
+        resp.raise_for_status()
+        remote_info = resp.json()
+    except Exception as exc:
+        return {
+            "current_version": cur_ver,
+            "latest_version": cur_ver,
+            "update_available": False,
+            "notes": "",
+            "zip_url": local_info.get("zip_url", ""),
+            "error": f"Could not reach GitHub: {exc}",
+        }
+
+    latest_ver = str(remote_info.get("version", cur_ver))
+    update_available = _parse_semver(latest_ver) > _parse_semver(cur_ver)
+    return {
+        "current_version": cur_ver,
+        "latest_version": latest_ver,
+        "update_available": update_available,
+        "notes": remote_info.get("notes", ""),
+        "zip_url": remote_info.get("zip_url") or local_info.get("zip_url", ""),
+        "error": None,
+    }
+
+
+@app.post("/api/apply-update")
+def api_apply_update() -> dict[str, Any]:
+    info = api_check_update()
+    zip_url = info.get("zip_url") or "https://github.com/Abrar-Husain-870/Censor-Studio/archive/refs/heads/main.zip"
+    stage_dir = CACHE_DIR / "update_stage"
+    if stage_dir.exists():
+        shutil.rmtree(stage_dir, ignore_errors=True)
+    stage_dir.mkdir(parents=True, exist_ok=True)
+    zip_path = stage_dir / "update.zip"
+
+    try:
+        with httpx.stream("GET", zip_url, timeout=60.0, follow_redirects=True) as r:
+            r.raise_for_status()
+            with zip_path.open("wb") as f:
+                for chunk in r.iter_bytes(65536):
+                    f.write(chunk)
+        extract_dir = stage_dir / "extracted"
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            zf.extractall(extract_dir)
+    except Exception as exc:
+        shutil.rmtree(stage_dir, ignore_errors=True)
+        raise HTTPException(500, f"Failed to download or extract update: {exc}")
+
+    # Locate extracted root (e.g. Censor-Studio-main/)
+    candidates = [p for p in extract_dir.iterdir() if p.is_dir()]
+    src_root = candidates[0] if len(candidates) == 1 else extract_dir
+    if not (src_root / "backend" / "main.py").exists() or not (src_root / "frontend" / "index.html").exists():
+        shutil.rmtree(stage_dir, ignore_errors=True)
+        raise HTTPException(500, "Downloaded archive is missing expected Censor Studio files.")
+
+    req_changed = True
+    cur_req = BASE_DIR / "requirements.txt"
+    new_req = src_root / "requirements.txt"
+    if cur_req.exists() and new_req.exists():
+        req_changed = cur_req.read_bytes() != new_req.read_bytes()
+
+    if os.name == "nt":
+        helper = Path(tempfile.gettempdir()) / "cs_apply_update.bat"
+        pip_line = (
+            f'if exist "{BASE_DIR}\\.venv\\Scripts\\pip.exe" "{BASE_DIR}\\.venv\\Scripts\\pip.exe" install -r "{BASE_DIR}\\requirements.txt"\n'
+            if req_changed
+            else ""
+        )
+        script = (
+            "@echo off\n"
+            "timeout /t 2 /nobreak >nul\n"
+            f'robocopy "{src_root}\\backend" "{BASE_DIR}\\backend" /E /NFL /NDL /NJH /NJS /NC /NS >nul\n'
+            f'robocopy "{src_root}\\frontend" "{BASE_DIR}\\frontend" /E /NFL /NDL /NJH /NJS /NC /NS >nul\n'
+            f'robocopy "{src_root}\\tests" "{BASE_DIR}\\tests" /E /NFL /NDL /NJH /NJS /NC /NS >nul\n'
+            f'robocopy "{src_root}\\assets" "{BASE_DIR}\\assets" /E /NFL /NDL /NJH /NJS /NC /NS >nul\n'
+            f'for %%F in (requirements.txt requirements-ai.txt start.bat start.sh install-offline-ai.bat version.json README.md) do (\n'
+            f'  if exist "{src_root}\\%%F" copy /Y "{src_root}\\%%F" "{BASE_DIR}\\%%F" >nul\n'
+            f')\n'
+            f"{pip_line}"
+            f'rmdir /S /Q "{stage_dir}" 2>nul\n'
+            f'start "" "{BASE_DIR}\\start.bat"\n'
+            'del "%~f0"\n'
+        )
+        helper.write_text(script, encoding="utf-8")
+        subprocess.Popen(["cmd", "/c", str(helper)], creationflags=subprocess.CREATE_NEW_CONSOLE)
+
+        def _exit_soon():
+            time.sleep(0.6)
+            os._exit(0)
+
+        threading.Thread(target=_exit_soon, daemon=True).start()
+        return {"status": "restarting", "latest_version": info.get("latest_version")}
+
+    # Non-Windows fallback: copy directly (no file locking)
+    for sub in ("backend", "frontend", "tests", "assets"):
+        if (src_root / sub).exists():
+            shutil.copytree(src_root / sub, BASE_DIR / sub, dirs_exist_ok=True)
+    for fname in ("requirements.txt", "requirements-ai.txt", "start.bat", "start.sh", "install-offline-ai.bat", "version.json", "README.md"):
+        if (src_root / fname).exists():
+            shutil.copy2(src_root / fname, BASE_DIR / fname)
+    shutil.rmtree(stage_dir, ignore_errors=True)
+    return {"status": "updated", "latest_version": info.get("latest_version")}
 
 
 if FRONTEND_DIR.exists():

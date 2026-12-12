@@ -113,3 +113,4 @@ censor-studio/
 - Project snapshots are stored locally in `.cache/projects/`.
 - YouTube downloads are saved to `~/Downloads/CensorStudio_YouTube/`.
 - External network requests only occur if you explicitly use **YouTube URL Import**, **Local AI model download** (first run), or **Groq Free API (BYOK)**.
+

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=62" />
+  <link rel="stylesheet" href="/static/styles.css?v=63" />
 </head>
 <body>
   <div class="ambient-stage">
@@ -60,6 +60,16 @@
         <div id="projectHistoryList" class="project-history-list">
           <div class="rail-projects-empty">No saved projects yet.</div>
         </div>
+      </div>
+
+      <div class="rail-footer">
+        <button class="rail-btn rail-update-btn" id="railUpdateBtn" type="button" title="Check for Updates">
+          <span class="rail-icon-wrap">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>
+            <span id="updateDot" class="update-dot hidden"></span>
+          </span>
+          <span class="rail-label">Check for Updates</span>
+        </button>
       </div>
     </nav>
 
@@ -603,10 +613,39 @@
         </div>
       </div>
     </div>
+
+    <!-- Check for Updates Modal -->
+    <div id="updateModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div class="modal-title">Check for Updates</div>
+          <div id="updateStatusMsg" class="modal-desc">Checking GitHub for a newer release...</div>
+        </div>
+        <div class="update-version-row">
+          <div class="update-ver-box">
+            <span class="setting-label">CURRENT</span>
+            <span id="updateCurVer" class="update-ver-val">—</span>
+          </div>
+          <div class="update-ver-box">
+            <span class="setting-label">LATEST</span>
+            <span id="updateLatestVer" class="update-ver-val">—</span>
+          </div>
+        </div>
+        <div id="updateNotesBox" class="setting-note hidden"></div>
+        <div id="updateErrorBox" class="settings-error hidden"></div>
+        <div class="setting-note">
+          Your saved projects, custom sounds, Settings, and Groq API key are stored safely in <code>~/.censor-studio/</code> and will not be lost.
+        </div>
+        <div class="modal-actions">
+          <button id="updateCloseBtn" type="button" class="btn btn-pill-ghost">Close</button>
+          <button id="applyUpdateBtn" type="button" class="btn btn-coral hidden">Update &amp; Restart</button>
+        </div>
+      </div>
+    </div>
   </div>
     </div>
   </div>
 
-  <script src="/static/app.js?v=62"></script>
+  <script src="/static/app.js?v=63"></script>
 </body>
 </html>

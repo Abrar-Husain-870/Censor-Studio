@@ -15,6 +15,17 @@ from typing import Callable
 BASE_DIR = Path(__file__).resolve().parent.parent
 BIN_DIR = BASE_DIR / "bin"
 SOUNDS_DIR = BASE_DIR / "assets" / "sounds"
+USER_DATA_DIR = Path.home() / ".censor-studio"
+USER_SOUNDS_DIR = USER_DATA_DIR / "custom_sounds"
+
+
+def resolve_sound_file(filename: str) -> Path:
+    """Resolve a sound file from user custom sounds first, then built-in sounds."""
+    clean = Path(filename).name
+    custom = USER_SOUNDS_DIR / clean
+    if custom.exists():
+        return custom
+    return SOUNDS_DIR / clean
 
 
 def _find_tool(name: str) -> str:
@@ -146,19 +157,25 @@ def ensure_builtin_sounds() -> None:
 
 def list_sounds() -> list[dict[str, str]]:
     ensure_builtin_sounds()
+    USER_SOUNDS_DIR.mkdir(parents=True, exist_ok=True)
     items = [
         {"id": "mute", "label": "Mute (Silence)", "builtin": "true"},
         {"id": "bleep", "label": "Bleep (1 kHz Tone)", "builtin": "true"},
     ]
-    for p in sorted(SOUNDS_DIR.glob("*")):
-        if p.suffix.lower() in {".wav", ".mp3", ".ogg", ".m4a"} and p.stem != "beep":
-            items.append(
-                {
-                    "id": f"ambient:{p.name}",
-                    "label": f"Ambient: {p.stem.replace('_', ' ').title()}",
-                    "builtin": "true" if p.name in {"wind.wav", "nature.wav", "village.wav", "cafe.wav", "rain.wav"} else "false",
-                }
-            )
+    seen: set[str] = set()
+    for folder in (SOUNDS_DIR, USER_SOUNDS_DIR):
+        if not folder.exists():
+            continue
+        for p in sorted(folder.glob("*")):
+            if p.suffix.lower() in {".wav", ".mp3", ".ogg", ".m4a"} and p.stem != "beep" and p.name not in seen:
+                seen.add(p.name)
+                items.append(
+                    {
+                        "id": f"ambient:{p.name}",
+                        "label": f"Ambient: {p.stem.replace('_', ' ').title()}",
+                        "builtin": "true" if (folder == SOUNDS_DIR and p.name in {"wind.wav", "nature.wav", "village.wav", "cafe.wav", "rain.wav"}) else "false",
+                    }
+                )
     return items
 
 
@@ -280,9 +297,9 @@ def export_censored_video(
     input_idx = 1
     for mode, ivs in overlay_modes:
         sound_file = (
-            SOUNDS_DIR / "beep.wav"
+            resolve_sound_file("beep.wav")
             if mode == "bleep"
-            else SOUNDS_DIR / mode.split("ambient:", 1)[1]
+            else resolve_sound_file(mode.split("ambient:", 1)[1])
         )
         if not sound_file.exists():
             continue

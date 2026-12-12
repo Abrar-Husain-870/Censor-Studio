@@ -172,3 +172,30 @@ def test_project_save_list_open_delete(tmp_path: Path, monkeypatch):
     deleted = main.api_delete_project(pid)
     assert deleted["deleted"] == pid
     assert main.api_list_projects()["projects"] == []
+
+
+def test_update_semver_and_user_data_persistence(tmp_path: Path, monkeypatch):
+    from backend import main
+
+    assert main._parse_semver("1.2.1") > main._parse_semver("1.2.0")
+    assert main._parse_semver("1.10.0") > main._parse_semver("1.2.0")
+    assert main._parse_semver("1.2.0") == main._parse_semver("1.2.0")
+
+    legacy_proj = tmp_path / "legacy_projects"
+    new_proj = tmp_path / "home_projects"
+    legacy_proj.mkdir()
+    (legacy_proj / "abc.json").write_text('{"id":"abc"}', encoding="utf-8")
+
+    monkeypatch.setattr(main, "LEGACY_PROJECTS_DIR", legacy_proj)
+    monkeypatch.setattr(main, "PROJECTS_DIR", new_proj)
+    monkeypatch.setattr(main, "USER_SOUNDS_DIR", tmp_path / "home_sounds")
+    monkeypatch.setattr(main, "USER_DATA_DIR", tmp_path)
+    monkeypatch.setattr(main, "SETTINGS_BACKUP_PATH", tmp_path / "settings.json")
+
+    main.migrate_legacy_user_data()
+    assert (new_proj / "abc.json").exists()
+
+    main.api_save_user_settings({"groqKey": "gsk_test_123", "rememberGroq": True, "aiEngine": "groq"})
+    loaded = main.api_get_user_settings()
+    assert loaded["settings"]["groqKey"] == "gsk_test_123"
+    assert loaded["settings"]["rememberGroq"] is True
