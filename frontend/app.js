@@ -436,11 +436,16 @@ function updateSubtitleOverlay(actualMs) {
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
     const epMatches = state.matches.filter(
-      (m) => m.episode_id === state.activeEpisodeId && m.selected && actualMs >= m.start_ms && actualMs <= m.end_ms
+      (m) =>
+        m.episode_id === state.activeEpisodeId &&
+        m.selected &&
+        ((typeof m.cue_index === "number" && typeof cue.index === "number" && m.cue_index === cue.index) ||
+          (m.start_ms <= cue.end_ms && m.end_ms >= cue.start_ms))
     );
     for (const m of epMatches) {
       const safeWord = m.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      html = html.replace(new RegExp(`(${safeWord})`, "gi"), `<span class="hl-word">$1</span>`);
+      const sevClass = m.severity === "mild" || m.severity === "moderate" || m.severity === "severe" ? m.severity : "severe";
+      html = html.replace(new RegExp(`(${safeWord})`, "gi"), `<span class="hl-word ${sevClass}">$1</span>`);
     }
     els.subtitleOverlay.innerHTML = html;
     els.subtitleOverlay.classList.remove("hidden");

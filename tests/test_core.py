@@ -194,6 +194,12 @@ def test_update_semver_and_user_data_persistence(tmp_path: Path, monkeypatch):
 
     main.migrate_legacy_user_data()
     assert (new_proj / "abc.json").exists()
+    assert not (legacy_proj / "abc.json").exists()
+
+    # Deleting a migrated project must persist across restarts (not resurrect on re-migration)
+    main.api_delete_project("abc")
+    main.migrate_legacy_user_data()
+    assert not (new_proj / "abc.json").exists()
 
     main.api_save_user_settings({"groqKey": "gsk_test_123", "rememberGroq": True, "aiEngine": "groq"})
     loaded = main.api_get_user_settings()

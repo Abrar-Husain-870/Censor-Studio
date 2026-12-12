@@ -97,22 +97,45 @@ class ExportRequest(BaseModel):
     matches: list[ExportMatchOverride] = []
 
 
+_STORAGE_LOCK = threading.Lock()
+
+
+def _atomic_write_text(target: Path, content: str) -> None:
+    """Atomically write UTF-8 text via temp file + fsync + os.replace."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.stem}_", suffix=".tmp", dir=str(target.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(content)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, target)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def migrate_legacy_user_data() -> None:
-    """One-time copy of projects/custom sounds from app folder into ~/.censor-studio/."""
-    PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
-    USER_SOUNDS_DIR.mkdir(parents=True, exist_ok=True)
-    if LEGACY_PROJECTS_DIR.exists():
-        for src in LEGACY_PROJECTS_DIR.glob("*.json"):
-            dst = PROJECTS_DIR / src.name
-            if not dst.exists():
-                shutil.copy2(src, dst)
-    builtin_names = {"beep.wav", "wind.wav", "nature.wav", "village.wav", "cafe.wav", "rain.wav"}
-    if SOUNDS_DIR.exists():
-        for src in SOUNDS_DIR.glob("*"):
-            if src.suffix.lower() in {".wav", ".mp3", ".ogg", ".m4a"} and src.name not in builtin_names:
-                dst = USER_SOUNDS_DIR / src.name
+    """One-time move of projects and custom sounds from app folder into ~/.censor-studio/."""
+    with _STORAGE_LOCK:
+        PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+        USER_SOUNDS_DIR.mkdir(parents=True, exist_ok=True)
+        if LEGACY_PROJECTS_DIR.exists():
+            for src in LEGACY_PROJECTS_DIR.glob("*.json"):
+                dst = PROJECTS_DIR / src.name
                 if not dst.exists():
                     shutil.copy2(src, dst)
+                src.unlink(missing_ok=True)
+        sounds_marker = USER_DATA_DIR / ".migrated_sounds"
+        if not sounds_marker.exists() and SOUNDS_DIR.exists():
+            builtin_names = {"beep.wav", "wind.wav", "nature.wav", "village.wav", "cafe.wav", "rain.wav"}
+            for src in SOUNDS_DIR.glob("*"):
+                if src.suffix.lower() in {".wav", ".mp3", ".ogg", ".m4a"} and src.name not in builtin_names:
+                    dst = USER_SOUNDS_DIR / src.name
+                    if not dst.exists():
+                        shutil.copy2(src, dst)
+            _atomic_write_text(sounds_marker, "1")
 
 
 @app.on_event("startup")
@@ -761,16 +784,17 @@ def _project_summary(data: dict[str, Any]) -> dict[str, Any]:
 
 @app.get("/api/projects")
 def api_list_projects() -> dict[str, Any]:
-    PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
-    items: list[dict[str, Any]] = []
-    for p in PROJECTS_DIR.glob("*.json"):
-        try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-            items.append(_project_summary(data))
-        except Exception:
-            continue
-    items.sort(key=lambda x: x.get("updated_at", 0), reverse=True)
-    return {"projects": items}
+    with _STORAGE_LOCK:
+        PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+        items: list[dict[str, Any]] = []
+        for p in PROJECTS_DIR.glob("*.json"):
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                items.append(_project_summary(data))
+            except Exception:
+                continue
+        items.sort(key=lambda x: x.get("updated_at", 0), reverse=True)
+        return {"projects": items}
 
 
 @app.post("/api/projects/save")
@@ -813,9 +837,11 @@ def api_save_project(req: SaveProjectRequest) -> dict[str, Any]:
         "matches": SESSION["matches"],
         "updated_at": int(time.time()),
     }
-    (PROJECTS_DIR / f"{pid}.json").write_text(
-        json.dumps(payload, ensure_ascii=False), encoding="utf-8"
-    )
+    with _STORAGE_LOCK:
+        _atomic_write_text(
+            PROJECTS_DIR / f"{pid}.json",
+            json.dumps(payload, ensure_ascii=False),
+        )
     return {"project": _project_summary(payload)}
 
 
@@ -870,12 +896,14 @@ def api_open_project(project_id: str) -> dict[str, Any]:
 @app.delete("/api/projects/{project_id}")
 def api_delete_project(project_id: str, delete_media: bool = False) -> dict[str, Any]:
     pid = re.sub(r"[^a-zA-Z0-9_-]", "", project_id)
-    pfile = PROJECTS_DIR / f"{pid}.json"
-    if not pfile.exists():
-        raise HTTPException(404, "Saved project not found.")
-    data = json.loads(pfile.read_text(encoding="utf-8"))
-    folder = data.get("folder", "")
-    pfile.unlink(missing_ok=True)
+    with _STORAGE_LOCK:
+        pfile = PROJECTS_DIR / f"{pid}.json"
+        if not pfile.exists():
+            raise HTTPException(404, "Saved project not found.")
+        data = json.loads(pfile.read_text(encoding="utf-8"))
+        folder = data.get("folder", "")
+        pfile.unlink(missing_ok=True)
+        (LEGACY_PROJECTS_DIR / f"{pid}.json").unlink(missing_ok=True)
 
     deleted_media = False
     if delete_media and folder:
@@ -929,8 +957,8 @@ def api_get_user_settings() -> dict[str, Any]:
 
 @app.post("/api/user-settings")
 def api_save_user_settings(payload: dict[str, Any]) -> dict[str, Any]:
-    USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
-    SETTINGS_BACKUP_PATH.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    with _STORAGE_LOCK:
+        _atomic_write_text(SETTINGS_BACKUP_PATH, json.dumps(payload, ensure_ascii=False))
     return {"saved": True}
 
 
