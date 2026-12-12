@@ -1,5 +1,6 @@
 {
-  "version": "1.2.0",
-  "notes": "YouTube 3-tier import, flexible export options, project history, undo/redo, standalone app window, and 1-click updates.",
+  "version": "1.2.1",
+  "notes": "Minor maintenance update (v1.2.1) — verifies 1-click GitHub auto-updater.",
   "zip_url": "https://github.com/Abrar-Husain-870/Censor-Studio/archive/refs/heads/main.zip"
 }
+
