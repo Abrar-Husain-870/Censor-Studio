@@ -250,11 +250,15 @@ def download_youtube_video(
         raise RuntimeError("Download finished, but no video file was found in output folder.")
     video_path = videos[0]
 
-    # Normalize any downloaded .vtt into a clean .srt matching the video stem
+    # Normalize any downloaded .vtt or language-suffixed .srt (e.g. .en-GB.srt) to match video stem
+    target_srt = video_path.with_suffix(".srt")
     vtts = sorted(out_dir.glob("*.vtt"))
-    if vtts and tier != "tier3_ai":
-        target_srt = video_path.with_suffix(".srt")
-        clean_youtube_vtt(vtts[0], out_srt=target_srt)
+    srts = sorted(out_dir.glob("*.srt"))
+    if tier != "tier3_ai":
+        if srts and not target_srt.exists():
+            srts[0].replace(target_srt)
+        elif vtts:
+            clean_youtube_vtt(vtts[0], out_srt=target_srt)
         for vtt in vtts:
             try:
                 vtt.unlink()

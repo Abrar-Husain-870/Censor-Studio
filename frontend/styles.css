@@ -354,6 +354,30 @@ html, body {
 }
 
 /* Topbar History Controls (Undo / Redo / Save) */
+.btn-spinner {
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-top-color: var(--coral);
+  border-radius: 50%;
+  display: inline-block;
+  animation: spinRing 0.75s linear infinite;
+}
+
+.scan-spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid rgba(255, 255, 255, 0.12);
+  border-top-color: var(--coral);
+  border-radius: 50%;
+  animation: spinRing 0.8s linear infinite;
+  margin-bottom: 4px;
+}
+
+@keyframes spinRing {
+  to { transform: rotate(360deg); }
+}
+
 .history-controls {
   display: inline-flex;
   align-items: center;
@@ -1771,6 +1795,42 @@ input:-webkit-autofill:focus {
 .progress-bar-fill { height: 100%; background: var(--coral); transition: width 0.25s ease; }
 .modal-count { font-size: 11.5px; color: var(--text-secondary); }
 .modal-path { font-family: var(--font-mono); font-size: 11px; color: var(--emerald); word-break: break-all; }
+.export-locations-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.export-loc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.export-loc-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.export-loc-label {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+.export-loc-path {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
 .modal-card.modal-export-prompt {

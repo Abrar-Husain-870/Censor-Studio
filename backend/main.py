@@ -219,8 +219,14 @@ def api_scan_folder(req: ScanRequest) -> dict[str, Any]:
             needs_audio_transcode = audio_codec not in {"aac", "mp3", "opus", "vorbis", "flac", ""}
             if audio_lang and audio_lang not in {"eng", "en", "und"} and not req.ignore_subtitles:
                 is_cross_language = True
-            # Check for matching external .srt/.vtt first, else extract embedded
-            ext_sub = standalone_subs.get(fpath.stem.lower())
+            # Check for matching external .srt/.vtt first (exact stem or .lang.srt), else extract embedded
+            stem_lower = fpath.stem.lower()
+            ext_sub = standalone_subs.get(stem_lower)
+            if not ext_sub:
+                for sub_stem, sub_path in standalone_subs.items():
+                    if sub_stem.startswith(stem_lower + "."):
+                        ext_sub = sub_path
+                        break
             cached_srt = CACHE_DIR / f"{ep_id}_{fpath.stem}.srt"
 
             if not req.ignore_subtitles:
@@ -499,6 +505,8 @@ def api_export(req: ExportRequest) -> dict[str, Any]:
         "status": "running",
         "progress": 0,
         "current_file": "",
+        "source_dir": SESSION.get("folder", ""),
+        "source_files": [],
         "output_dir": str(out_dir),
         "exported_files": [],
         "error": None,
@@ -525,6 +533,8 @@ def api_export(req: ExportRequest) -> dict[str, Any]:
 
                 if (want_video or want_audio_only) and ep.get("video_path"):
                     vpath = Path(ep["video_path"])
+                    if str(vpath) not in EXPORT_JOBS[job_id]["source_files"]:
+                        EXPORT_JOBS[job_id]["source_files"].append(str(vpath))
                     out_media = (
                         out_dir / f"{vpath.stem}_CLEAN.m4a"
                         if want_audio_only
@@ -855,6 +865,27 @@ def api_reset_session() -> dict[str, Any]:
     SESSION["episodes"] = {}
     SESSION["matches"] = []
     return {"status": "reset"}
+
+
+class OpenLocationRequest(BaseModel):
+    path: str
+
+
+@app.post("/api/open-location")
+def api_open_location(req: OpenLocationRequest) -> dict[str, Any]:
+    target = Path(req.path.strip().strip('"')).expanduser()
+    if not target.exists():
+        raise HTTPException(404, f"Path not found: {target}")
+    if os.name == "nt":
+        if target.is_file():
+            subprocess.Popen(["explorer", "/select,", str(target)])
+        else:
+            os.startfile(str(target))
+    elif os.uname().sysname == "Darwin":
+        subprocess.Popen(["open", "-R", str(target)] if target.is_file() else ["open", str(target)])
+    else:
+        subprocess.Popen(["xdg-open", str(target.parent if target.is_file() else target)])
+    return {"opened": str(target)}
 
 
 if FRONTEND_DIR.exists():

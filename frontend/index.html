@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=59" />
+  <link rel="stylesheet" href="/static/styles.css?v=62" />
 </head>
 <body>
   <div class="ambient-stage">
@@ -87,6 +87,7 @@
             <div id="recentFoldersMenu" class="recent-folders-menu hidden"></div>
           </div>
           <button id="scanBtn" class="btn btn-pill-dark" data-tip="Extract subtitles (or use AI if missing) and scan for cuss words">
+            <span id="scanBtnSpinner" class="btn-spinner hidden" aria-hidden="true"></span>
             <span id="scanBtnText">Scan Folder</span>
           </button>
           <button id="youtubeBtn" class="btn btn-pill-dark" type="button" data-tip="Download a YouTube video by URL, choose quality, and scan">
@@ -137,9 +138,10 @@
               </div>
 
               <div id="playerPlaceholder" class="player-placeholder">
-                <div class="placeholder-mark">16:9</div>
-                <div class="placeholder-title">No Media Loaded</div>
-                <div class="placeholder-sub">Scan a folder above, then click any flagged cue or timeline marker to audition.</div>
+                <div id="scanOverlaySpinner" class="scan-spinner hidden" aria-hidden="true"></div>
+                <div id="placeholderMark" class="placeholder-mark">16:9</div>
+                <div id="placeholderTitle" class="placeholder-title">No Media Loaded</div>
+                <div id="placeholderSub" class="placeholder-sub">Scan a folder above, then click any flagged cue or timeline marker to audition.</div>
               </div>
             </div>
 
@@ -472,6 +474,22 @@
         </div>
         <div id="exportCountText" class="modal-count">0 files completed</div>
         <div id="exportOutputPath" class="modal-path"></div>
+        <div id="exportLocationsBox" class="export-locations-box hidden">
+          <div class="export-loc-row">
+            <div class="export-loc-info">
+              <span class="export-loc-label">ORIGINAL INPUT</span>
+              <span id="exportOrigPath" class="export-loc-path">—</span>
+            </div>
+            <button id="openOriginalLocBtn" type="button" class="btn-mini">Open Location</button>
+          </div>
+          <div class="export-loc-row">
+            <div class="export-loc-info">
+              <span class="export-loc-label">CENSORED OUTPUT</span>
+              <span id="exportSavedPath" class="export-loc-path">—</span>
+            </div>
+            <button id="openOutputLocBtn" type="button" class="btn-mini">Open Location</button>
+          </div>
+        </div>
         <div class="modal-actions">
           <button id="cancelExportBtn" class="btn btn-pill-ghost">Cancel Export</button>
           <button id="closeModalBtn" class="btn btn-coral hidden">Done</button>
@@ -589,6 +607,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=59"></script>
+  <script src="/static/app.js?v=62"></script>
 </body>
 </html>

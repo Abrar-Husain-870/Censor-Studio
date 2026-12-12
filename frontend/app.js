@@ -257,6 +257,23 @@ els.scanBtn.addEventListener("click", async () => {
 
   els.scanBtn.disabled = true;
   els.scanBtnText.textContent = "Scanning...";
+  document.getElementById("scanBtnSpinner")?.classList.remove("hidden");
+  await resetToHomeWorkspace(false);
+
+  const ignoreSubs = document.getElementById("ignoreSubsCheck").checked;
+  const aiEngine = document.getElementById("aiEngineSelect").value;
+  document.getElementById("scanOverlaySpinner")?.classList.remove("hidden");
+  document.getElementById("placeholderMark")?.classList.add("hidden");
+  const pTitle = document.getElementById("placeholderTitle");
+  const pSub = document.getElementById("placeholderSub");
+  if (pTitle) pTitle.textContent = ignoreSubs ? "Transcribing Audio with AI..." : "Scanning Media & Subtitles...";
+  if (pSub) {
+    pSub.textContent = ignoreSubs
+      ? aiEngine === "local"
+        ? "Using Local CPU (faster-whisper). First run downloads the ~500MB model and may take a few minutes."
+        : "Uploading compressed audio to Groq Whisper for fast transcription..."
+      : "Extracting subtitles and scanning for flagged words...";
+  }
 
   const severities = Array.from(document.querySelectorAll(".sev-check:checked")).map((c) => c.value);
   const customWords = document.getElementById("customWordsInput").value.split(",").map((s) => s.trim()).filter(Boolean);
@@ -309,6 +326,13 @@ els.scanBtn.addEventListener("click", async () => {
   } finally {
     els.scanBtn.disabled = false;
     els.scanBtnText.textContent = "Scan Folder";
+    document.getElementById("scanBtnSpinner")?.classList.add("hidden");
+    document.getElementById("scanOverlaySpinner")?.classList.add("hidden");
+    document.getElementById("placeholderMark")?.classList.remove("hidden");
+    const pTitle = document.getElementById("placeholderTitle");
+    const pSub = document.getElementById("placeholderSub");
+    if (pTitle) pTitle.textContent = "No Media Loaded";
+    if (pSub) pSub.textContent = "Scan a folder above, then click any flagged cue or timeline marker to audition.";
   }
 });
 
@@ -1178,6 +1202,7 @@ async function startExportJob(exportScope, srtMode, episodeIds) {
   document.getElementById("exportCountText").textContent = "0 files completed";
   els.exportStatusText.textContent = "Starting export...";
   els.exportOutputPath.textContent = "";
+  document.getElementById("exportLocationsBox")?.classList.add("hidden");
 
   const res = await fetch("/api/export", {
     method: "POST",
@@ -1215,6 +1240,22 @@ async function startExportJob(exportScope, srtMode, episodeIds) {
       els.exportStatusText.textContent = "Export completed";
       els.cancelExportBtn.classList.add("hidden");
       els.closeModalBtn.classList.remove("hidden");
+      const origTarget = (job.source_files && job.source_files[0]) || job.source_dir || els.folderInput.value.trim();
+      const outTarget = (job.exported_files && job.exported_files[0]) || job.output_dir;
+      const origEl = document.getElementById("exportOrigPath");
+      const savedEl = document.getElementById("exportSavedPath");
+      const locBox = document.getElementById("exportLocationsBox");
+      if (origEl) {
+        origEl.textContent = origTarget || "—";
+        origEl.title = origTarget || "";
+      }
+      if (savedEl) {
+        savedEl.textContent = outTarget || "—";
+        savedEl.title = outTarget || "";
+      }
+      if (locBox) locBox.classList.remove("hidden");
+      document.getElementById("openOriginalLocBtn").onclick = () => openFileLocation(origTarget);
+      document.getElementById("openOutputLocBtn").onclick = () => openFileLocation(outTarget);
     } else if (job.status === "cancelled") {
       clearInterval(activeExportPoll);
       els.exportStatusText.textContent = "Export cancelled";
@@ -1240,6 +1281,23 @@ document.getElementById("confirmExportBtn")?.addEventListener("click", () => {
       : state.episodes.map((e) => e.id);
   startExportJob(selectedExportScope, srtMode, epIds);
 });
+
+async function openFileLocation(targetPath) {
+  if (!targetPath) return;
+  try {
+    const res = await fetch("/api/open-location", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: targetPath }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.detail || "Could not open folder.");
+    }
+  } catch (err) {
+    showNotice("Open Location Error", err.message, false);
+  }
+}
 
 els.closeModalBtn.addEventListener("click", () => {
   els.exportModal.classList.add("hidden");
@@ -1960,10 +2018,12 @@ document.getElementById("deleteConfirmBtn")?.addEventListener("click", async () 
   }
 });
 
-async function resetToHomeWorkspace() {
-  try {
-    await fetch("/api/session/reset", { method: "POST" });
-  } catch (_) {}
+async function resetToHomeWorkspace(resetBackend = true) {
+  if (resetBackend) {
+    try {
+      await fetch("/api/session/reset", { method: "POST" });
+    } catch (_) {}
+  }
   state.episodes = [];
   state.matches = [];
   state.subtitles = {};
@@ -1978,8 +2038,11 @@ async function resetToHomeWorkspace() {
   els.videoPlayer.removeAttribute("src");
   els.videoPlayer.load();
   els.playerPlaceholder.classList.remove("hidden");
+  els.subtitleOverlay.innerHTML = "";
+  els.clipTimeLabel.textContent = "0:00 / 0:00";
   els.timelineEpLabel.textContent = "No active episode selected";
-  els.timecodeDisplay.textContent = "00:00:00";
+  const tcEl = document.getElementById("timecodeDisplay");
+  if (tcEl) tcEl.textContent = "00:00:00";
   els.timelineMarkers.innerHTML = "";
   els.timelinePlayhead.style.left = "0%";
   els.prevFlagBtn.disabled = true;
@@ -1988,6 +2051,14 @@ async function resetToHomeWorkspace() {
   els.exportBtn.disabled = true;
   els.exportCsvBtn.disabled = true;
   els.aiAlignBtn.disabled = true;
+  els.searchInput.value = "";
+  if (aiProgressWrap) aiProgressWrap.classList.add("hidden");
+  const skipEl = document.getElementById("aiSkipSummary");
+  if (skipEl) {
+    skipEl.classList.add("hidden");
+    skipEl.textContent = "";
+  }
+  if (aiDiagnoseBtn) aiDiagnoseBtn.classList.add("hidden");
   const headingEl = document.getElementById("mediaSectionHeading");
   if (headingEl) headingEl.textContent = "EPISODES";
 

@@ -5,8 +5,8 @@ if not exist ".venv\Scripts\python.exe" (
     python -m venv .venv
     .venv\Scripts\pip.exe install -r requirements.txt
 )
-echo Starting Censor Studio on http://127.0.0.1:8765 ...
-start "" http://127.0.0.1:8765
+echo Starting Censor Studio App Window on http://127.0.0.1:8765 ...
+start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 30;$i++){try{$null=Invoke-WebRequest -Uri 'http://127.0.0.1:8765/api/sounds' -UseBasicParsing -TimeoutSec 1;break}catch{Start-Sleep -Milliseconds 300}}; $url='http://127.0.0.1:8765'; $edge=@(\"${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe\",\"$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe\")|Where-Object{Test-Path $_}|Select-Object -First 1; $chrome=@(\"$env:ProgramFiles\Google\Chrome\Application\chrome.exe\",\"${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe\")|Where-Object{Test-Path $_}|Select-Object -First 1; if($edge){Start-Process $edge \"--app=$url --window-size=1440,860\"}elseif($chrome){Start-Process $chrome \"--app=$url --window-size=1440,860\"}else{Start-Process $url}"
 .venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8765
 pause
 
