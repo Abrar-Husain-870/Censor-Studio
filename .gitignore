@@ -1,0 +1,11 @@
+.venv/
+.cache/
+.pytest_cache/
+__pycache__/
+*.pyc
+*.pyo
+.env
+*.env
+Censored_Output/
+*.log
+*.zip

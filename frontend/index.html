@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Censor Studio — Media Profanity Editor</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='6' fill='%23EB5017'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=59" />
+</head>
+<body>
+  <div class="ambient-stage">
+    <div class="glass-frame">
+      <div class="app-frame">
+    <!-- Left Vertical Icon Rail (Expandable to Project History Sidebar) -->
+    <nav id="leftSidebar" class="icon-rail" aria-label="Workspace Navigation">
+      <div class="rail-header">
+        <div class="rail-logo" title="Censor Studio">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3C7.03 3 3 7.03 3 12s4.03 9 9 9 9-4.03 9-9" stroke="#EB5017" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="15" cy="9" r="3" fill="#EB5017"/>
+          </svg>
+        </div>
+        <span class="rail-brand-text">Workspace</span>
+        <button id="railToggleBtn" class="rail-toggle-btn" type="button" title="Expand / Collapse Sidebar" aria-expanded="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+
+      <div class="rail-nav">
+        <button class="rail-btn" id="railHomeBtn" title="Home (New / Empty Workspace)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
+          <span class="rail-label">Home</span>
+        </button>
+        <button class="rail-btn active" id="railStudioBtn" title="Video Studio &amp; Timeline">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span class="rail-label">Studio</span>
+        </button>
+        <button class="rail-btn" id="railTableBtn" title="Jump to Profanity Audit Table">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          <span class="rail-label">Audit Table</span>
+        </button>
+        <button class="rail-btn" id="railGuideBtn" title="Manual Precision Guide">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span class="rail-label">Manual Guide</span>
+        </button>
+        <button class="rail-btn" id="railSettingsBtn" title="Studio Settings">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="rail-label">Settings</span>
+        </button>
+      </div>
+
+      <div class="rail-projects">
+        <div class="rail-projects-head">
+          <span>PREVIOUS PROJECTS</span>
+          <span id="projectCountBadge" class="rail-projects-count">0</span>
+        </div>
+        <div id="projectHistoryList" class="project-history-list">
+          <div class="rail-projects-empty">No saved projects yet.</div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main Content Shell -->
+    <div class="main-shell">
+      <!-- Top Header Bar -->
+      <header class="topbar">
+        <div class="brand-crumb">
+          <span class="brand-title">Censor Studio</span>
+          <span class="crumb-sep">/</span>
+          <span class="badge-local">Local · $0</span>
+        </div>
+
+        <div class="scan-bar">
+          <div class="path-field-wrap">
+            <span class="path-prefix">DIR</span>
+            <input
+              id="folderInput"
+              type="text"
+              class="input-path"
+              autocomplete="off"
+              placeholder="C:\Users\husai\Downloads\Panchayat Season 5 Hindi 1080p AMZN WEB-DL"
+            />
+            <button id="recentFoldersBtn" class="path-history-btn" type="button" title="Recent folders">▾</button>
+            <div id="recentFoldersMenu" class="recent-folders-menu hidden"></div>
+          </div>
+          <button id="scanBtn" class="btn btn-pill-dark" data-tip="Extract subtitles (or use AI if missing) and scan for cuss words">
+            <span id="scanBtnText">Scan Folder</span>
+          </button>
+          <button id="youtubeBtn" class="btn btn-pill-dark" type="button" data-tip="Download a YouTube video by URL, choose quality, and scan">
+            YouTube URL
+          </button>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="history-controls">
+            <button id="undoBtn" type="button" class="btn btn-pill-ghost btn-hist" disabled data-tip="Undo last edit (Ctrl+Z)">↶</button>
+            <button id="redoBtn" type="button" class="btn btn-pill-ghost btn-hist" disabled data-tip="Redo edit (Ctrl+Y)">↷</button>
+            <button id="saveProjectBtn" type="button" class="btn btn-pill-ghost" disabled data-tip="Save project edits to Previous Projects">Save</button>
+          </div>
+          <button id="settingsBtn" class="btn btn-pill-ghost" aria-expanded="false" data-tip="Configure severity filters, AI engine, Groq key &amp; custom wordlists">
+            Settings
+          </button>
+          <button id="exportCsvBtn" class="btn btn-pill-ghost" disabled data-tip="Download the audit table as a CSV spreadsheet">
+            CSV
+          </button>
+          <button id="exportBtn" class="btn btn-coral" disabled data-tip="Export full censored videos (_CLEAN) and cleaned .srt subtitles">
+            Export Clean Media
+          </button>
+        </div>
+      </header>
+
+      <!-- Scrollable Studio Body -->
+      <div class="studio-scroll">
+        <!-- Upper 2-Column Workspace (Video + Right Chapter/Control Cards) -->
+        <section class="studio-grid">
+          <!-- Left: Hero 16:9 Player + Meta + Timeline -->
+          <div class="player-column">
+            <div class="player-wrap">
+              <video id="videoPlayer" preload="metadata"></video>
+              <div id="subtitleOverlay" class="subtitle-overlay hidden"></div>
+
+              <!-- Translucent Floating Pill Controls -->
+              <div id="customControls" class="floating-controls">
+                <div class="ctrl-pill-group">
+                  <button id="playPauseBtn" class="ctrl-circle" title="Play / Pause">▶</button>
+                  <button id="muteToggleBtn" class="ctrl-circle" title="Mute / Unmute">🔊</button>
+                  <input id="volumeSlider" type="range" class="ctrl-volume" min="0" max="1" step="0.05" value="1" />
+                  <span id="clipTimeLabel" class="ctrl-time">0:00 / 0:00</span>
+                </div>
+                <div class="ctrl-pill-group">
+                  <button id="toggleSubsBtn" class="ctrl-pill-btn active" data-tip="Show or hide subtitles on the video preview">CC</button>
+                  <button id="fullscreenBtn" class="ctrl-circle" title="Fullscreen">⛶</button>
+                </div>
+              </div>
+
+              <div id="playerPlaceholder" class="player-placeholder">
+                <div class="placeholder-mark">16:9</div>
+                <div class="placeholder-title">No Media Loaded</div>
+                <div class="placeholder-sub">Scan a folder above, then click any flagged cue or timeline marker to audition.</div>
+              </div>
+            </div>
+
+            <!-- Episode Title & Transport -->
+            <div class="video-info-block">
+              <div class="title-transport-row">
+                <h2 id="timelineEpLabel" class="episode-heading">No active episode selected</h2>
+                <div class="transport-pills">
+                  <span id="timecodeDisplay" class="timecode-readout" data-tip="Current playback position in the full episode">00:00:00</span>
+                  <button id="prevFlagBtn" class="btn-mini" disabled data-tip="Jump to the previous flagged word">← Prev</button>
+                  <button id="replayFlagBtn" class="btn-mini" disabled data-tip="Replay current word from 6s before it starts">↺ Replay Cue</button>
+                  <button id="nextFlagBtn" class="btn-mini" disabled data-tip="Jump to the next flagged word">Next →</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Full-Episode Timeline -->
+            <div class="timeline-card">
+              <div id="timelineTrack" class="timeline-track">
+                <div class="timeline-ruler" aria-hidden="true"></div>
+                <div id="timelinePlayhead" class="timeline-playhead"></div>
+                <div id="timelineMarkers" class="timeline-markers"></div>
+              </div>
+              <p class="preview-note">
+                Preview loads ~12–14s clips centered on each word (6s before &amp; after) &amp; overlay subtitles for speed only — final export keeps full video length and original subtitle fonts/layout intact.
+              </p>
+            </div>
+          </div>
+
+          <!-- Right: Professional NLE Inspector Sidebar -->
+          <aside class="right-column" aria-label="Episode Cues and Censor Controls">
+            <div class="right-tabs" role="tablist">
+              <button type="button" class="right-tab active" role="tab" aria-selected="true" data-rtab="cues">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+                <span>Episodes &amp; Cues</span>
+              </button>
+              <button type="button" class="right-tab" role="tab" aria-selected="false" data-rtab="controls">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                <span>Censor &amp; AI</span>
+              </button>
+            </div>
+
+            <!-- Pane 1: Episodes & Cues -->
+            <div id="rtab-cues" class="right-tab-pane">
+              <div class="inspector-section">
+                <div class="inspector-head">
+                  <span id="mediaSectionHeading">EPISODES</span>
+                  <span class="inspector-meta" id="totalStats">0 flags across 0 files</span>
+                  <span class="hidden" id="activeEpBadge">—</span>
+                </div>
+                <div id="episodeList" class="episode-list">
+                  <div class="empty-hint">Scan a folder to list episodes.</div>
+                </div>
+              </div>
+
+              <div class="severity-strip" id="severityChipsBar">
+                <div class="sev-stat">
+                  <span class="sev-stat-label"><i class="sev-indicator mild"></i>MILD</span>
+                  <span class="sev-stat-val" id="mildChipCount">0</span>
+                </div>
+                <div class="sev-stat">
+                  <span class="sev-stat-label"><i class="sev-indicator moderate"></i>MODERATE</span>
+                  <span class="sev-stat-val" id="modChipCount">0</span>
+                </div>
+                <div class="sev-stat">
+                  <span class="sev-stat-label"><i class="sev-indicator severe"></i>SEVERE</span>
+                  <span class="sev-stat-val" id="sevChipCount">0</span>
+                </div>
+              </div>
+
+              <div class="cue-list-head">
+                <span>FLAGGED CUES</span>
+                <span class="inspector-meta">Click to seek</span>
+              </div>
+
+              <div id="cueQuickList" class="cue-quick-list">
+                <div class="empty-hint cue-empty">Flagged timestamps will appear here.</div>
+              </div>
+            </div>
+
+            <!-- Pane 2: Censor & AI -->
+            <div id="rtab-controls" class="right-tab-pane inspector-scroll hidden">
+              <div class="inspector-section">
+                <div class="inspector-head">
+                  <span>CENSORING</span>
+                  <div class="sound-actions">
+                    <button id="previewSoundBtn" class="btn-mini" data-tip="Listen to the selected bleep or ambient filler sound">▶ Test</button>
+                    <label class="btn-mini upload-label" data-tip="Upload your own .wav, .mp3, .ogg, or .m4a filler sound">
+                      + Upload
+                      <input id="soundUploadInput" type="file" accept=".wav,.mp3,.ogg,.m4a" hidden />
+                    </label>
+                  </div>
+                </div>
+                <select id="globalModeSelect" class="select-full"></select>
+                <p class="card-hint">Default action for all rows set to Default.</p>
+                <audio id="soundPreviewAudio" hidden></audio>
+              </div>
+
+              <div class="inspector-section">
+                <div class="inspector-head">
+                  <span>AI DETECTION</span>
+                  <button id="manualTrimGuideBtn" class="btn-mini" type="button" data-tip="Learn how to manually trim timestamps with S −/+ and E −/+ without AI">
+                    Manual Guide
+                  </button>
+                </div>
+                <p class="card-hint">
+                  Without AI refinement, the <strong>entire sentence</strong> containing the cuss word is censored. Click below to pinpoint just the spoken cuss word for checked rows.
+                </p>
+                <button id="aiAlignBtn" class="btn btn-coral-outline btn-full" disabled data-tip="Uses AI to shrink checked rows from whole sentences down to just the ~0.4s cuss word">
+                  Refine Selected with AI (Word-Level)
+                </button>
+                <p class="ai-disclaimer">
+                  AI detection is probabilistic and may miss nuances in fast or cross-language dialogue. For exact control, fine-tune any row manually with <strong>S −/+</strong> and <strong>E −/+</strong>.
+                </p>
+                <div id="aiProgressWrap" class="ai-progress-wrap hidden">
+                  <div class="ai-progress-meta">
+                    <span id="aiProgressText" class="ai-progress-text">Starting...</span>
+                    <button id="aiCancelBtn" class="btn-mini">Stop</button>
+                  </div>
+                  <div class="progress-bar-bg">
+                    <div id="aiProgressBar" class="progress-bar-fill" style="width: 0%"></div>
+                  </div>
+                  <div id="aiSkipSummary" class="ai-skip-summary hidden"></div>
+                  <button id="aiDiagnoseBtn" class="btn-mini hidden">View AI Diagnosis</button>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </section>
+
+        <!-- Full-Width Profanity Audit Table -->
+        <section id="auditSection" class="table-card">
+          <div class="table-toolbar">
+            <div class="toolbar-left">
+              <input id="searchInput" type="text" class="input-search" placeholder="Filter by word, Hindi, or sentence..." />
+              <div class="bulk-pills">
+                <button id="selectAllBtn" class="btn-mini" data-tip="Select all flagged words for censoring">Select All</button>
+                <button id="deselectAllBtn" class="btn-mini" data-tip="Uncheck all words (skip censoring)">Clear</button>
+                <button id="severeOnlyBtn" class="btn-mini" data-tip="Keep only Severe &amp; Moderate words checked (skips Mild)">Severe + Moderate</button>
+              </div>
+            </div>
+            <div class="toolbar-right">
+              <span id="selectedCountLabel" class="muted-badge">0 of 0 selected for removal</span>
+              <button id="expandTableBtn" class="btn-mini" type="button" aria-expanded="false" data-tip="Expand table to full length and scroll the page">⤢ Expand</button>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="audit-table">
+              <colgroup>
+                <col style="width: 40px;" />
+                <col style="width: 82px;" />
+                <col style="width: 192px;" />
+                <col style="width: 158px;" />
+                <col style="width: 165px;" />
+                <col style="width: 120px;" />
+                <col />
+                <col style="width: 172px;" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th class="col-check"><input id="masterCheck" type="checkbox" checked /></th>
+                  <th>EPISODE</th>
+                  <th>TIMESTAMP / PRECISION</th>
+                  <th>ORIGINAL WORD</th>
+                  <th>HINDI CONTEXT</th>
+                  <th>MILD SUB</th>
+                  <th>CONTEXT / SENTENCE</th>
+                  <th>CENSOR ACTION</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody">
+                <tr>
+                  <td colspan="8" class="empty-table">No profanity scan results yet. Enter a folder path above and click Scan Folder.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsDrawer" class="modal-backdrop hidden">
+      <div class="modal-card modal-settings">
+        <div class="drawer-header">
+          <div class="modal-header">
+            <div class="modal-title">Studio Settings</div>
+            <div class="modal-desc">Configure severity filters, AI fallback, custom wordlists, and subtitle export.</div>
+          </div>
+        </div>
+        <div class="settings-grid">
+          <div class="setting-group">
+            <label class="setting-label">SEVERITY FILTERS</label>
+            <div class="pill-row">
+              <label class="check-pill"><input type="checkbox" class="sev-check" value="severe" checked /> Severe</label>
+              <label class="check-pill"><input type="checkbox" class="sev-check" value="moderate" checked /> Moderate</label>
+              <label class="check-pill"><input type="checkbox" class="sev-check" value="mild" checked /> Mild</label>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label">SCANNING &amp; AI FALLBACK</label>
+            <label class="check-pill">
+              <input id="ignoreSubsCheck" type="checkbox" /> Force Ignore Subtitles (Use AI)
+            </label>
+            <select id="aiEngineSelect" class="select-sm">
+              <option value="local">Local CPU (faster-whisper int8 · Offline)</option>
+              <option value="groq">Groq Free API (BYOK · Instant)</option>
+            </select>
+            <p class="setting-note">
+              <strong>Force Ignore Subtitles:</strong> Skips .srt/.vtt files and sends the entire episode's compressed audio (16 kHz MP3) to AI. Leave <strong>unchecked</strong> by default (instant, $0) — only enable if subtitles are missing, out-of-sync, or censored while audio is raw.
+            </p>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label">GROQ API KEY</label>
+            <input id="groqKeyInput" type="password" class="input-sm" placeholder="Enter your Groq API key (optional)" />
+            <label class="check-pill">
+              <input id="rememberGroqKeyCheck" type="checkbox" checked /> Remember API key in browser
+            </label>
+            <label class="check-pill">
+              <input id="groqFallbackCheck" type="checkbox" /> Use Groq API key as fallback if Local CPU fails or video is cross-language
+            </label>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label">EXPORT SUBTITLES (.srt)</label>
+            <label class="check-pill"><input id="exportSrtCheck" type="checkbox" /> Export Clean .srt</label>
+            <select id="srtModeSelect" class="select-sm">
+              <option value="replace">Replace with Mild Word</option>
+              <option value="mask">Mask with Asterisks (f***)</option>
+            </select>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label">CUSTOM FLAGGED WORDS</label>
+            <input id="customWordsInput" type="text" class="input-sm" placeholder="Comma-separated words or phrases" />
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label">IGNORE / WHITELIST WORDS</label>
+            <input id="ignoreWordsInput" type="text" class="input-sm" placeholder="Words that should never be flagged" />
+            <label class="check-pill">
+              <input id="rememberWordsCheck" type="checkbox" checked /> Remember flagged &amp; whitelist words
+            </label>
+          </div>
+        </div>
+        <div id="settingsError" class="settings-error hidden"></div>
+        <div class="modal-actions">
+          <button id="cancelSettingsBtn" class="btn btn-pill-ghost">Cancel</button>
+          <button id="saveSettingsBtn" class="btn btn-coral">Save Settings</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Friendly Info / Setup Guide Modal -->
+    <div id="infoModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div id="infoModalTitle" class="modal-title">Notice</div>
+          <div id="infoModalBody" class="modal-guide"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="infoOpenSettingsBtn" class="btn btn-pill-dark hidden">Open Settings</button>
+          <button id="infoCloseBtn" class="btn btn-coral">Got it</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Export Options Prompt Modal -->
+    <div id="exportPromptModal" class="modal-backdrop hidden">
+      <div class="modal-card modal-export-prompt">
+        <div class="modal-header">
+          <div class="modal-title">Export Options</div>
+          <div class="modal-desc">Choose what to include in your <code>Censored_Output</code> folder.</div>
+        </div>
+        <div class="export-option-grid" role="radiogroup" aria-label="Export format">
+          <button type="button" class="export-option-card active" data-export-scope="all" aria-pressed="true">
+            <span class="export-option-title">Export All</span>
+            <span class="export-option-sub">Censored video, audio &amp; clean .srt subtitles</span>
+          </button>
+          <button type="button" class="export-option-card" data-export-scope="video_only" aria-pressed="false">
+            <span class="export-option-title">Video &amp; Audio Only</span>
+            <span class="export-option-sub">Censored _CLEAN.mkv / .mp4 (no .srt file)</span>
+          </button>
+          <button type="button" class="export-option-card" data-export-scope="srt_only" aria-pressed="false">
+            <span class="export-option-title">Subtitles Only (.srt)</span>
+            <span class="export-option-sub">Clean _CLEAN.srt files only (instant)</span>
+          </button>
+          <button type="button" class="export-option-card" data-export-scope="audio_only" aria-pressed="false">
+            <span class="export-option-title">Audio Only (.m4a)</span>
+            <span class="export-option-sub">Censored AAC audio track without video</span>
+          </button>
+        </div>
+        <div id="promptSrtRow" class="export-sub-row">
+          <label class="setting-label" for="promptSrtMode">SUBTITLE CENSORING STYLE</label>
+          <select id="promptSrtMode" class="select-sm">
+            <option value="replace">Replace with Mild Word</option>
+            <option value="mask">Mask with Asterisks (f***)</option>
+          </select>
+        </div>
+        <div id="promptEpisodeRow" class="export-sub-row hidden">
+          <label class="setting-label">EPISODE SCOPE</label>
+          <div class="export-scope-pills">
+            <button type="button" class="btn-mini active" data-ep-scope="all">All Episodes</button>
+            <button type="button" class="btn-mini" data-ep-scope="current">Current Episode Only</button>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="cancelPromptExportBtn" type="button" class="btn btn-pill-ghost">Cancel</button>
+          <button id="confirmExportBtn" type="button" class="btn btn-coral">Start Export</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Export Progress Modal -->
+    <div id="exportModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div class="modal-title">Exporting Clean Media</div>
+          <div id="exportModalDesc" class="modal-desc">Preparing your censored videos and cleaned subtitles.</div>
+        </div>
+        <div class="progress-meta">
+          <span id="exportStatusText" class="modal-sub">Preparing FFmpeg pipeline...</span>
+          <span id="exportPercentText" class="modal-pct">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div id="exportProgressBar" class="progress-bar-fill" style="width: 0%"></div>
+        </div>
+        <div id="exportCountText" class="modal-count">0 files completed</div>
+        <div id="exportOutputPath" class="modal-path"></div>
+        <div class="modal-actions">
+          <button id="cancelExportBtn" class="btn btn-pill-ghost">Cancel Export</button>
+          <button id="closeModalBtn" class="btn btn-coral hidden">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- YouTube Import & 3-Tier Confirmation Modal -->
+    <div id="youtubeModal" class="modal-backdrop hidden">
+      <div class="modal-card modal-youtube">
+        <div class="modal-header">
+          <div class="modal-title">Import from YouTube</div>
+          <div class="modal-desc">Paste a single YouTube video URL to inspect available qualities and confirm the detection tier before downloading.</div>
+        </div>
+
+        <div class="yt-url-row">
+          <input id="ytUrlInput" type="url" class="input-sm" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off" />
+          <button id="ytProbeBtn" type="button" class="btn btn-coral">Check Video</button>
+        </div>
+
+        <div id="ytErrorBox" class="settings-error hidden"></div>
+
+        <div id="ytConfigSection" class="yt-config-section hidden">
+          <div class="yt-meta-card">
+            <div id="ytTitleText" class="yt-meta-title">—</div>
+            <div id="ytMetaSub" class="yt-meta-sub">—</div>
+          </div>
+
+          <div class="export-sub-row">
+            <label class="setting-label" for="ytQualitySelect">DOWNLOAD VIDEO QUALITY (.MKV)</label>
+            <select id="ytQualitySelect" class="select-sm"></select>
+          </div>
+
+          <div id="ytTierReasonBox" class="yt-tier-reason"></div>
+
+          <div class="export-sub-row">
+            <label class="setting-label">CONFIRM DETECTION TIER</label>
+            <div class="yt-tier-list" role="radiogroup" aria-label="Detection tier">
+              <button type="button" class="yt-tier-card" data-yt-tier="tier1_manual">
+                <div class="yt-tier-top">
+                  <span class="yt-tier-name">Tier 1 · Manual Subtitles</span>
+                  <span class="yt-tier-badge" data-rec-for="tier1_manual">Recommended</span>
+                </div>
+                <span class="yt-tier-desc">$0 · Instant — Uses creator-uploaded subtitles.</span>
+              </button>
+              <button type="button" class="yt-tier-card" data-yt-tier="tier2_auto">
+                <div class="yt-tier-top">
+                  <span class="yt-tier-name">Tier 2 · Auto-Captions ([ __ ] Hybrid)</span>
+                  <span class="yt-tier-badge" data-rec-for="tier2_auto">Recommended</span>
+                </div>
+                <span class="yt-tier-desc">$0 — Cleans rolling captions &amp; flags YouTube's [ __ ] profanity markers.</span>
+              </button>
+              <button type="button" class="yt-tier-card" data-yt-tier="tier3_ai">
+                <div class="yt-tier-top">
+                  <span class="yt-tier-name">Tier 3 · Full-Audio AI</span>
+                  <span class="yt-tier-badge" data-rec-for="tier3_ai">Recommended</span>
+                </div>
+                <span class="yt-tier-desc">Transcribes full audio using your Settings AI engine (Local CPU $0 or Groq).</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="ytProgressSection" class="yt-progress-section hidden">
+          <div class="progress-meta">
+            <span id="ytProgressText" class="modal-sub">Starting download...</span>
+            <span id="ytProgressPct" class="modal-pct">0%</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div id="ytProgressBar" class="progress-bar-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="ytCloseBtn" type="button" class="btn btn-pill-ghost">Close</button>
+          <button id="ytCancelBtn" type="button" class="btn btn-pill-ghost hidden">Cancel Download</button>
+          <button id="ytDownloadBtn" type="button" class="btn btn-coral hidden">Confirm &amp; Download</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unsaved Changes Guard Modal -->
+    <div id="unsavedModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div class="modal-title">Unsaved Project Changes</div>
+          <div id="unsavedModalDesc" class="modal-desc">You have unsaved edits in the current project. Save before leaving?</div>
+        </div>
+        <div class="modal-actions">
+          <button id="unsavedCancelBtn" type="button" class="btn btn-pill-ghost">Cancel</button>
+          <button id="unsavedDiscardBtn" type="button" class="btn btn-pill-dark">Discard</button>
+          <button id="unsavedSaveBtn" type="button" class="btn btn-coral">Save &amp; Continue</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Delete Project Confirmation Modal -->
+    <div id="deleteProjectModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div class="modal-title">Delete Project?</div>
+          <div id="deleteProjectDesc" class="modal-desc">Remove this project from Previous Projects history?</div>
+        </div>
+        <label id="deleteMediaWrap" class="check-pill hidden">
+          <input id="deleteMediaCheck" type="checkbox" />
+          Also delete downloaded YouTube video folder to free disk space
+        </label>
+        <div class="modal-actions">
+          <button id="deleteCancelBtn" type="button" class="btn btn-pill-ghost">Cancel</button>
+          <button id="deleteConfirmBtn" type="button" class="btn btn-coral">Delete Project</button>
+        </div>
+      </div>
+    </div>
+  </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=59"></script>
+</body>
+</html>
