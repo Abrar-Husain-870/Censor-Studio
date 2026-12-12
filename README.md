@@ -107,10 +107,24 @@ censor-studio/
 
 ---
 
+## Storage & Disk Usage
+
+Apart from Python and FFmpeg, Censor Studio stores files in the following locations:
+
+| Data | Location | Typical Size | When Created |
+|---|---|---|---|
+| **Python packages (`.venv`)** | `censor-studio/.venv/` | ~45 MB *(~350 MB with offline AI)* | First `start.bat` / `start.sh` launch (`fastapi`, `uvicorn`, `httpx`, `yt-dlp`, `python-multipart`) |
+| **Offline Whisper AI model** | `~/.cache/huggingface/` | ~500–600 MB | Only on first use of **Local CPU AI** (`faster-whisper`) |
+| **YouTube downloads** | `~/Downloads/CensorStudio_YouTube/` | Varies by video | Only when using **YouTube URL Import** (deletable from the sidebar) |
+| **Preview & subtitle cache** | `censor-studio/.cache/` | ~5–50 MB | Temporary extracted `.srt`s & preview clips (safe to delete) |
+| **Saved projects & settings** | `~/.censor-studio/` | < 1 MB | Saved projects, custom uploaded sounds, and Settings / Groq key backup |
+
+---
+
 ## Privacy & Local Execution
 
 - Media files are processed **locally on your machine** using FFmpeg and Python.
-- Project snapshots are stored locally in `.cache/projects/`.
+- Project snapshots, custom sounds, and settings backups are stored locally in `~/.censor-studio/` so they persist across `.zip` updates.
 - YouTube downloads are saved to `~/Downloads/CensorStudio_YouTube/`.
-- External network requests only occur if you explicitly use **YouTube URL Import**, **Local AI model download** (first run), or **Groq Free API (BYOK)**.
+- External network requests only occur if you explicitly use **YouTube URL Import**, **Local AI model download** (first run), **Check for Updates**, or **Groq Free API (BYOK)**.
 
